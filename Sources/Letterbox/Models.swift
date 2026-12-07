@@ -171,11 +171,13 @@ struct ChatMessage: Decodable, Hashable, Identifiable {
     let reported: Bool
     let createdAt: Double
     let files: [ChatFile]
+    /// The team asked them to review the app: a button to its store page.
+    let review: ReviewRequest?
 
     var fromTeam: Bool { from == "team" }
 
     enum CodingKeys: String, CodingKey {
-        case id = "_id", from, author, text, choices, bot, answer, reported, createdAt, files
+        case id = "_id", from, author, text, choices, bot, answer, reported, createdAt, files, review
     }
 
     init(from decoder: Decoder) throws {
@@ -190,6 +192,19 @@ struct ChatMessage: Decodable, Hashable, Identifiable {
         reported = try c.decodeIfPresent(Bool.self, forKey: .reported) ?? false
         createdAt = try c.decode(Double.self, forKey: .createdAt)
         files = try c.decodeIfPresent([ChatFile].self, forKey: .files) ?? []
+        review = try? c.decodeIfPresent(ReviewRequest.self, forKey: .review)
+    }
+}
+
+/// A store review request: "ios" opens the App Store, "android" Google Play.
+struct ReviewRequest: Decodable, Hashable {
+    let platform: String
+    let url: URL
+
+    /// Only the stores' own pages, so a card can never open anything else.
+    var storeURL: URL? {
+        guard url.scheme == "https", let host = url.host else { return nil }
+        return host == "apps.apple.com" || host == "itunes.apple.com" || host == "play.google.com" ? url : nil
     }
 }
 
@@ -213,6 +228,7 @@ struct ConversationInfo: Decodable, Hashable {
 struct TypingAuthor: Decodable, Hashable {
     let name: String
     let image: String?
+    let seed: String?
 }
 
 struct ThreadPayload: Decodable, Hashable {

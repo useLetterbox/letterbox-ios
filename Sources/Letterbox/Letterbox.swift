@@ -72,7 +72,7 @@ public enum Letterbox {
 
     /// Your signed-in user, so your team knows who they're talking to.
     /// `hash` is the HMAC-SHA256 of `id` with your identity secret
-    /// (Settings > Live chat > Identity verification), made on your server.
+    /// (Settings > In-app chat > Identity verification), made on your server.
     public static func identify(id: String, hash: String? = nil, name: String? = nil, email: String? = nil) {
         guard let store else { return }
         var identity = ["id": id]
@@ -89,6 +89,16 @@ public enum Letterbox {
     public static func setAttributes(_ attributes: [String: Any]) {
         guard let store else { return }
         store.attributes = attributes.filter { $0.value is String || $0.value is NSNumber || $0.value is Bool }
+        store.removedAttributes.subtract(store.attributes.keys)
+        store.sessionChanged()
+    }
+
+    /// Removes details set with `setAttributes` that no longer apply, such
+    /// as a plan they've left.
+    public static func removeAttributes(_ keys: [String]) {
+        guard let store, !keys.isEmpty else { return }
+        for key in keys { store.attributes[key] = nil }
+        store.removedAttributes.formUnion(keys)
         store.sessionChanged()
     }
 

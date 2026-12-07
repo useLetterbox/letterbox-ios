@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the business asks before a chat starts (Settings > Live chat >
+/// What the business asks before a chat starts (Settings > In-app chat >
 /// Pre-chat form): name, email and phone, and its own questions. Anything
 /// answered before, or known from `identify`, isn't asked again.
 struct PreChatValues {

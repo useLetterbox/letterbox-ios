@@ -77,12 +77,16 @@ enum Photo {
     }
 }
 
-/// A teammate's photo, or their initial on a soft circle.
+/// A teammate's photo; without one, the same illustrated portrait the
+/// website chat draws for them (from their seed) on its soft color; else
+/// their initial.
 struct AvatarView: View {
     let name: String
     let image: String?
     /// A picture from the app itself (its logo), before any web image.
     var picture: UIImage? = nil
+    /// The teammate's seed, for their portrait when they have no photo.
+    var seed: String? = nil
     var size: CGFloat = 28
 
     var body: some View {
@@ -94,16 +98,30 @@ struct AvatarView: View {
                     if let picture = phase.image {
                         picture.resizable().scaledToFill()
                     } else {
-                        initial
+                        fallback
                     }
                 }
             } else {
-                initial
+                fallback
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var fallback: some View {
+        if let seed, let url = Portrait.url(seed) {
+            ZStack {
+                Portrait.background(seed)
+                AsyncImage(url: url) { phase in
+                    if let picture = phase.image { picture.resizable().scaledToFill() }
+                }
+            }
+        } else {
+            initial
+        }
     }
 
     private var initial: some View {
@@ -113,5 +131,34 @@ struct AvatarView: View {
                 .font(.system(size: size * 0.42, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Teammates' illustrated portraits, as the website chat shows them
+/// (lib/avatars.ts): the same soft colors, picked the same way.
+@MainActor
+enum Portrait {
+    private static let colors: [UInt32] = [0xDCD0F7, 0xCDE5F9, 0xFBD6DE, 0xFCDFC6, 0xCDEEDB, 0xEFE4C6]
+
+    static func background(_ seed: String) -> Color {
+        var value: Int32 = 0
+        for unit in seed.utf16 { value = value &* 31 &+ Int32(unit) }
+        let rgb = colors[Int(value.magnitude % UInt32(colors.count))]
+        return Color(
+            red: Double((rgb >> 16) & 0xFF) / 255,
+            green: Double((rgb >> 8) & 0xFF) / 255,
+            blue: Double(rgb & 0xFF) / 255
+        )
+    }
+
+    static func url(_ seed: String) -> URL? {
+        guard
+            let base = Letterbox.store?.api.baseURL,
+            !seed.isEmpty, seed.count <= 64,
+            seed.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") })
+        else { return nil }
+        var parts = URLComponents(url: base.appendingPathComponent("avatars/\(seed)/png"), resolvingAgainstBaseURL: false)
+        parts?.queryItems = [URLQueryItem(name: "v", value: "1")]
+        return parts?.url
     }
 }

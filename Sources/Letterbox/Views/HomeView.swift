@@ -1,92 +1,143 @@
 import SwiftUI
 
-/// All their chats, from the button on the chat's first screen, built like
-/// an iOS screen rather than a web page: who they're talking to, one button
-/// to start a new chat, and their chats in a plain grouped list. The brand's
-/// color is kept for what they can press.
+/// The chat's home screen, what opens from the app's own Help button: the
+/// company in its color with the team's faces and a hello, a card to start a
+/// chat, and their recent chats. Rounded and layered like an iOS screen.
 struct HomeView: View {
     @ObservedObject var store: ChatStore
     let config: ChatConfig
     let onClose: (() -> Void)?
+    @Environment(\.colorScheme) private var scheme
 
-    var body: some View {
-        List {
-            Section {
-                header
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 8, trailing: 4))
-            }
-            if !store.conversations.isEmpty {
-                Section {
-                    ForEach(store.conversations) { conversation in
-                        Button {
-                            store.pick(conversation.id)
-                        } label: {
-                            HStack(spacing: 8) {
-                                ConversationRow(conversation: conversation, config: config, store: store)
-                                Image(systemName: "chevron.right")
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(.tertiary)
-                            }
-                        }
-                        .foregroundStyle(.primary)
-                    }
-                } header: {
-                    Text(store.s("yourConversations"))
-                } footer: {
-                    poweredBy
-                }
-            } else {
-                Section {} footer: { poweredBy }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .themedBackground(config.background)
-        .navigationTitle(config.company)
-        .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await store.refresh() }
-        .toolbar {
-            // The header says who they're talking to; the bar stays clear.
-            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1) }
-            if let onClose {
-                ToolbarItem(placement: .primaryAction) {
-                    CloseButton(label: store.s("closeChat"), action: onClose)
-                }
-            }
-        }
+    /// Recent chats shown here; the rest are behind "See all".
+    private static let shown = 3
+
+    private var recent: [ConversationSummary] {
+        store.conversations.sorted { $0.lastActivityAt > $1.lastActivityAt }
     }
 
-    private var header: some View {
-        VStack(spacing: 14) {
-            Identity(config: config, size: 76)
-            VStack(spacing: 4) {
-                Text(config.company)
-                    .font(.chat(.title2).weight(.bold))
-                    .multilineTextAlignment(.center)
-                if !config.tagline.isEmpty {
-                    Text(config.tagline)
-                        .font(.chat(.subheadline))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                hero
+                VStack(spacing: 24) {
+                    NewChatCard(store: store, config: config)
+                        .padding(.top, -44)
+                    if !recent.isEmpty {
+                        recentChats
+                            .transition(.opacity)
+                    } else if !store.synced {
+                        ProgressView().padding(.top, 8)
+                    }
+                    poweredBy
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 28)
+                .animation(.easeOut(duration: 0.25), value: recent.isEmpty)
+            }
+        }
+        .background(config.background ?? Color(.systemGroupedBackground))
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    // MARK: The top
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 10) {
+                BrandMark(config: config, size: 44)
+                Spacer(minLength: 8)
+                if !config.team.isEmpty {
+                    TeamAvatars(config: config, size: 34, ring: config.brand, limit: 3)
+                }
+                if let onClose {
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundStyle(config.onBrand)
+                            .frame(width: 34, height: 34)
+                            .background(config.onBrand.opacity(0.16), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel(store.s("closeChat"))
                 }
             }
-            StatusChip(config: config, store: store)
-            Button {
-                Haptics.select()
-                store.path.append(.newChat)
-            } label: {
-                Label(store.s("sendUsAMessage"), systemImage: "square.and.pencil")
-                    .font(.chat(.body).weight(.semibold))
-                    .foregroundStyle(config.onBrand)
-                    .frame(maxWidth: .infinity)
+            Text(title)
+                .font(.system(size: 32, weight: .bold, design: .default))
+                .foregroundStyle(config.onBrand)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 30)
+            if !config.tagline.isEmpty {
+                Text(config.tagline)
+                    .font(.chat(.body))
+                    .foregroundStyle(config.onBrand.opacity(0.82))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
             }
-            .filledButton()
-            .controlSize(.large)
-            .padding(.top, 4)
         }
-        .padding(.top, 8)
+        .padding(.horizontal, 22)
+        .padding(.top, 30)
+        .padding(.bottom, 72)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(HeroBackground(color: config.brand))
+    }
+
+    private var title: String {
+        let heading = config.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return heading.isEmpty ? store.s("howCanWeHelp") : heading
+    }
+
+    // MARK: Recent chats
+
+    private var recentChats: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(store.s("yourConversations"))
+                .font(.chat(.headline))
+                .padding(.leading, 4)
+            VStack(spacing: 0) {
+                let rows = Array(recent.prefix(Self.shown))
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, conversation in
+                    Button {
+                        Haptics.select()
+                        store.pick(conversation.id)
+                    } label: {
+                        HStack(spacing: 10) {
+                            ConversationRow(conversation: conversation, config: config, store: store)
+                            Chevron()
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowButtonStyle())
+                    if index < rows.count - 1 || recent.count > Self.shown {
+                        Divider().padding(.leading, 68)
+                    }
+                }
+                if recent.count > Self.shown {
+                    Button {
+                        Haptics.select()
+                        store.path.append(.chats)
+                    } label: {
+                        HStack {
+                            Text(store.s("seeAll").replacingOccurrences(of: "{count}", with: "\(recent.count)"))
+                                .font(.chat(.body).weight(.medium))
+                                .foregroundStyle(config.brand)
+                            Spacer()
+                            Chevron()
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowButtonStyle())
+                }
+            }
+            .background(Card.fill, in: Card.shape)
+            .clipShape(Card.shape)
+            .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.05), radius: 12, y: 4)
+        }
     }
 
     @ViewBuilder
@@ -96,75 +147,206 @@ struct HomeView: View {
                 .font(.chat(.caption2))
                 .foregroundStyle(.tertiary)
                 .frame(maxWidth: .infinity)
-                .padding(.top, 12)
         }
     }
 }
 
-/// The company's face: its logo like an app icon, else the team's photos,
-/// else its initial on the brand's color.
-struct Identity: View {
+/// "Send us a message", with how soon the team replies: the home screen's
+/// main card, over the bottom of the colored top.
+struct NewChatCard: View {
+    @ObservedObject var store: ChatStore
     let config: ChatConfig
-    var size: CGFloat = 76
-    /// Around the team's photos: the background they sit on.
-    var ring = Color(.systemGroupedBackground)
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let teamIn = config.teamIn()
+        Button {
+            Haptics.select()
+            store.path.append(.newChat)
+        } label: {
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(store.s("sendUsAMessage"))
+                        .font(.chat(.headline))
+                        .foregroundStyle(.primary)
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(teamIn ? ChatColors.online : Color(.tertiaryLabel))
+                            .frame(width: 7, height: 7)
+                        Text(teamIn ? config.replyTimeText : store.s("awayNow"))
+                            .font(.chat(.subheadline))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    if !teamIn, !config.awayMessage.isEmpty {
+                        Text(config.awayMessage)
+                            .font(.chat(.footnote))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "paperplane.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(config.onBrand)
+                    .frame(width: 46, height: 46)
+                    .background(config.brand, in: Circle())
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Card.fill, in: Card.shape)
+            .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.10), radius: 22, y: 10)
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// The home screen's top: the brand's color, lit softly from one corner,
+/// with rounded bottom corners. It stretches when pulled down.
+struct HeroBackground: View {
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let pull = max(0, geo.frame(in: .global).minY)
+            ZStack {
+                color
+                LinearGradient(colors: [.white.opacity(0.22), .white.opacity(0)], startPoint: .topLeading, endPoint: .center)
+                LinearGradient(colors: [.black.opacity(0), .black.opacity(0.10)], startPoint: .center, endPoint: .bottom)
+            }
+            .clipShape(BottomRounded(radius: 30))
+            .frame(height: geo.size.height + pull)
+            .offset(y: -pull)
+        }
+        .ignoresSafeArea(edges: .top)
+    }
+}
+
+/// A rectangle with its bottom corners rounded.
+struct BottomRounded: Shape {
+    let radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let r = min(radius, rect.height / 2, rect.width / 2)
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        p.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.maxY), tangent2End: CGPoint(x: rect.maxX - r, y: rect.maxY), radius: r)
+        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        p.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.maxY), tangent2End: CGPoint(x: rect.minX, y: rect.maxY - r), radius: r)
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The white (or dark grey) rounded cards on the home screen.
+enum Card {
+    static let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+    static let fill = Color(.secondarySystemGroupedBackground)
+}
+
+/// A row that darkens under the finger, like a list row.
+struct RowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary)
+            .background(configuration.isPressed ? Color(.systemFill) : Color.clear)
+    }
+}
+
+struct Chevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+    }
+}
+
+/// The company's mark on its color: the logo shaped like an app icon, else
+/// its initial on a lighter rounded square.
+struct BrandMark: View {
+    let config: ChatConfig
+    var size: CGFloat = 44
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size * 0.27, style: .continuous) }
 
     var body: some View {
         Group {
             if let picture = config.theme.logo {
-                icon { Image(uiImage: picture).resizable().scaledToFill() }
+                Image(uiImage: picture).resizable().scaledToFill()
             } else if let logo = config.logo, let url = URL(string: logo) {
-                icon {
-                    AsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        } else {
-                            Color(.secondarySystemGroupedBackground)
-                        }
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        config.onBrand.opacity(0.16)
                     }
                 }
-            } else if !config.team.isEmpty {
-                TeamAvatars(config: config, size: size * 0.72, ring: ring)
             } else {
                 Text(String(config.company.first ?? "?").uppercased())
-                    .font(.system(size: size * 0.42, weight: .semibold, design: .rounded))
+                    .font(.system(size: size * 0.44, weight: .bold, design: .rounded))
                     .foregroundStyle(config.onBrand)
-                    .frame(width: size, height: size)
-                    .background(config.brand, in: Circle())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(config.onBrand.opacity(0.16))
             }
         }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .overlay(shape.stroke(config.onBrand.opacity(0.18), lineWidth: 0.5))
         .accessibilityHidden(true)
-    }
-
-    /// The logo shaped like an app icon.
-    private func icon<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.225, style: .continuous)
-        return content()
-            .frame(width: size, height: size)
-            .clipShape(shape)
-            .overlay(shape.stroke(Color.primary.opacity(0.08), lineWidth: 0.5))
     }
 }
 
-/// "● Typically replies in a few minutes" or "● We're away right now".
-struct StatusChip: View {
-    let config: ChatConfig
+/// All their chats, from "See all" on the home screen: a plain grouped list
+/// with a button to start a new one.
+struct ChatsListView: View {
     @ObservedObject var store: ChatStore
+    let config: ChatConfig
+    let onClose: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(config.teamIn() ? ChatColors.online : Color(.tertiaryLabel))
-                .frame(width: 7, height: 7)
-            Text(config.teamIn() ? config.replyTimeText : store.s("awayNow"))
-                .font(.chat(.footnote).weight(.medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+        List {
+            Section {
+                ForEach(store.conversations.sorted { $0.lastActivityAt > $1.lastActivityAt }) { conversation in
+                    Button {
+                        store.pick(conversation.id)
+                    } label: {
+                        HStack(spacing: 8) {
+                            ConversationRow(conversation: conversation, config: config, store: store)
+                            Chevron()
+                        }
+                    }
+                    .foregroundStyle(.primary)
+                }
+            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(Color(.tertiarySystemFill), in: Capsule())
-        .accessibilityElement(children: .combine)
+        .listStyle(.insetGrouped)
+        .themedBackground(config.background)
+        .navigationTitle(store.s("yourConversations"))
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await store.refresh() }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    Haptics.select()
+                    store.path.append(.newChat)
+                } label: {
+                    Image(systemName: "square.and.pencil")
+                }
+                .accessibilityLabel(store.s("newConversation"))
+            }
+            if let onClose {
+                ToolbarItem(placement: .primaryAction) {
+                    CloseButton(label: store.s("closeChat"), action: onClose)
+                }
+            }
+        }
     }
 }
 
@@ -200,6 +382,7 @@ struct ConversationRow: View {
                 name: author?.name ?? config.company,
                 image: author?.image ?? (fromCompany ? config.logo : nil),
                 picture: fromCompany && author?.image == nil ? config.theme.logo : nil,
+                seed: fromCompany ? nil : author?.seed,
                 size: 40
             )
             VStack(alignment: .leading, spacing: 2) {
@@ -217,6 +400,7 @@ struct ConversationRow: View {
                         .font(.chat(.subheadline))
                         .foregroundStyle(conversation.unread > 0 ? .primary : .secondary)
                         .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                     if conversation.unread > 0 {
                         Text("\(conversation.unread)")
@@ -233,7 +417,6 @@ struct ConversationRow: View {
                 }
             }
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 

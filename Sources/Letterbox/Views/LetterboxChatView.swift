@@ -32,9 +32,10 @@ struct ChatRoot: View {
     var body: some View {
         NavigationStack(path: $store.path) {
             Group {
-                // Straight into their chat: no screen to tap through first.
-                if let config = store.config, let start = store.start {
-                    ThreadView(store: store, config: config, route: start, root: true, onClose: onClose)
+                // The home screen: who they're writing to, a button to start a
+                // chat, and their chats; each opens over it.
+                if let config = store.config {
+                    HomeView(store: store, config: config, onClose: onClose)
                 } else if let error = store.loadError {
                     LoadErrorView(store: store, message: error, onClose: onClose)
                 } else {
@@ -46,9 +47,9 @@ struct ChatRoot: View {
             .navigationDestination(for: Route.self) { route in
                 if let config = store.config {
                     if route == .chats {
-                        HomeView(store: store, config: config, onClose: nil)
+                        ChatsListView(store: store, config: config, onClose: onClose)
                     } else {
-                        ThreadView(store: store, config: config, route: route)
+                        ThreadView(store: store, config: config, route: route, onClose: onClose)
                     }
                 }
             }

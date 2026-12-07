@@ -7,8 +7,6 @@ struct ThreadView: View {
     @ObservedObject var store: ChatStore
     let config: ChatConfig
     let route: Route
-    /// The chat's first screen (their chat opens straight here).
-    var root = false
     var onClose: (() -> Void)? = nil
 
     @State private var startedId: String?
@@ -45,11 +43,6 @@ struct ThreadView: View {
         config.ai && store.visitor != nil && store.visitor?.aiConsent == nil && conversationId == nil
     }
 
-    /// Earlier chats to look back at, from the first screen.
-    private var hasOtherChats: Bool {
-        root && store.conversations.contains { $0.id != conversationId }
-    }
-
     private var changeKey: String {
         "\(messages.count)-\(store.pending.count)-\(thread?.agentTyping != nil)-\(closed)"
     }
@@ -58,7 +51,6 @@ struct ThreadView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ThreadIntro(config: config, store: store)
                     if let greeting = config.greeting, !greeting.isEmpty {
                         GreetingRow(text: greeting, config: config)
                     }
@@ -97,7 +89,7 @@ struct ThreadView: View {
                     }
                     if let typing = thread?.agentTyping {
                         HStack(alignment: .bottom, spacing: 6) {
-                            AvatarView(name: typing.name, image: typing.image)
+                            AvatarView(name: typing.name, image: typing.image, seed: typing.seed)
                             TypingBubble(
                                 label: store.s("isTyping").replacingOccurrences(of: "{name}", with: typing.name),
                                 fill: config.received,
@@ -140,17 +132,6 @@ struct ThreadView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { header }
-            if hasOtherChats {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        Haptics.select()
-                        store.path.append(.chats)
-                    } label: {
-                        Image(systemName: "bubble.left.and.bubble.right")
-                    }
-                    .accessibilityLabel(store.s("yourConversations"))
-                }
-            }
             if thread != nil && !closed {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -203,26 +184,16 @@ struct ThreadView: View {
 
     // MARK: Header
 
+    /// Who they're writing to, in a small pill: nothing else at the top,
+    /// so the chat starts right away.
     private var header: some View {
-        HStack(spacing: 8) {
-            TeamAvatars(config: config, size: 28, ring: Color(.systemBackground))
-            VStack(alignment: .leading, spacing: 0) {
-                Text(config.company)
-                    .font(.chat(.subheadline).weight(.semibold))
-                    .lineLimit(1)
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(config.teamIn() ? ChatColors.online : Color(.tertiaryLabel))
-                        .frame(width: 6, height: 6)
-                    Text(config.teamIn() ? config.replyTimeText : store.s("awayNow"))
-                        .font(.chat(.caption2))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-        }
-        .barPill()
-        .accessibilityElement(children: .combine)
+        Text(config.company)
+            .font(.chat(.subheadline).weight(.semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .glassBackground(Capsule())
+            .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: Cards in the chat
@@ -397,8 +368,6 @@ struct ThreadView: View {
         Task {
             if let id = await store.send(text: message, image: image, details: details), startedId == nil, routeId == nil {
                 startedId = id
-                // Next time the chat opens, this is the chat it opens at.
-                if root { store.start = .conversation(id) }
             }
         }
     }
@@ -447,36 +416,6 @@ private struct ViewedImage: Identifiable {
 }
 
 /// The chat's welcome, as the team's first bubble.
-/// Who they're writing to, at the top of the chat: the company's face, its
-/// name and line, and how soon it replies.
-struct ThreadIntro: View {
-    let config: ChatConfig
-    @ObservedObject var store: ChatStore
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Identity(config: config, size: 64, ring: config.background ?? Color(.systemBackground))
-            VStack(spacing: 3) {
-                Text(config.company)
-                    .font(.chat(.title3).weight(.bold))
-                    .multilineTextAlignment(.center)
-                if !config.tagline.isEmpty {
-                    Text(config.tagline)
-                        .font(.chat(.subheadline))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            StatusChip(config: config, store: store)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 32)
-        .padding(.top, 16)
-        .padding(.bottom, 14)
-    }
-}
-
 struct GreetingRow: View {
     let text: String
     let config: ChatConfig

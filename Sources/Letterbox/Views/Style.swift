@@ -58,24 +58,6 @@ extension View {
         #endif
     }
 
-    /// Text in the bar over the messages: on a glass pill on iOS 26 and
-    /// later, so what scrolls beneath never runs into it.
-    @ViewBuilder
-    func barPill() -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            self.padding(.leading, 4)
-                .padding(.trailing, 14)
-                .padding(.vertical, 4)
-                .glassEffect(.regular, in: Capsule())
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
-    }
-
     /// The main button of a card.
     @ViewBuilder
     func prominentButton() -> some View {
@@ -271,10 +253,11 @@ struct TeamAvatars: View {
         if config.team.isEmpty {
             AvatarView(name: config.company, image: config.logo, picture: config.theme.logo, size: size)
         } else {
-            HStack(spacing: -size * 0.3) {
+            HStack(spacing: -size * 0.32) {
                 ForEach(config.team.prefix(limit), id: \.seed) { member in
-                    AvatarView(name: member.name, image: member.image, size: size)
-                        .overlay(Circle().stroke(ring, lineWidth: 2))
+                    AvatarView(name: member.name, image: member.image, seed: member.seed, size: size)
+                        .padding(2)
+                        .background(ring, in: Circle())
                 }
             }
         }

@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
+/// Screens over the chat's home screen.
 enum Route: Hashable {
     case newChat
     case conversation(String)
@@ -42,9 +43,7 @@ final class ChatStore: ObservableObject {
     @Published var visitor: VisitorInfo?
     @Published var conversations: [ConversationSummary] = []
     @Published var thread: ThreadPayload?
-    /// The chat's first screen: their latest chat, or a new one if they
-    /// have none yet (nil until their chats have loaded).
-    @Published var start: Route?
+    /// What's open over the home screen.
     @Published var path: [Route] = []
     @Published var pending: [PendingMessage] = []
     @Published var sendError: String?
@@ -62,10 +61,12 @@ final class ChatStore: ObservableObject {
     /// The chat to open with, from `Letterbox.show(conversationId:)` or a tapped alert.
     var requestedConversation: String?
     /// Their chats have loaded at least once.
-    private var synced = false
+    @Published private(set) var synced = false
 
     var identity: [String: String]?
     var attributes: [String: Any] = [:]
+    /// Details to remove from the person, sent once with the next session.
+    var removedAttributes: Set<String> = []
     var labels: [String]?
     var onUnreadChange: ((Int) -> Void)?
     private var pushToken: (provider: String, token: String)?
@@ -97,6 +98,9 @@ final class ChatStore: ObservableObject {
         "tryAgain": "Try again",
         "closeChat": "Close",
         "error": "Something went wrong.",
+        "seeAll": "See all {count}",
+        "rateOnAppStore": "Rate on the App Store",
+        "rateOnGooglePlay": "Rate on Google Play",
     ]
 
     func message(for error: Error) -> String {
@@ -142,7 +146,9 @@ final class ChatStore: ObservableObject {
         ]
         body["token"] = token
         body["identity"] = identity
-        if !attributes.isEmpty { body["attributes"] = attributes }
+        var details = attributes
+        for key in removedAttributes where details[key] == nil { details[key] = NSNull() }
+        if !details.isEmpty { body["attributes"] = details }
         body["labels"] = labels
         let result: SessionResult = try await api.post("session", body)
         guard result.ok, let token = result.token else {
@@ -150,6 +156,7 @@ final class ChatStore: ObservableObject {
         }
         self.token = token
         sessionChecked = true
+        removedAttributes = []
         await registerPush()
         return token
     }
@@ -193,8 +200,6 @@ final class ChatStore: ObservableObject {
             }
         }
         await refresh()
-        // Offline with nothing loaded yet: a new chat rather than a spinner.
-        if start == nil { start = latestRoute ?? .newChat }
     }
 
     func refresh() async {
@@ -213,7 +218,6 @@ final class ChatStore: ObservableObject {
         visitor = result.visitor
         conversations = result.conversations
         synced = true
-        if start == nil { start = latestRoute }
         if let next = result.thread, next.conversation.id == openConversationId {
             if next != thread { thread = next }
         } else if openConversationId == nil {
@@ -261,32 +265,26 @@ final class ChatStore: ObservableObject {
 
     // MARK: Screens
 
-    /// The chat is opening: at the chat asked for, else straight into their
-    /// latest one, with everything said before.
+    /// The chat is opening: at its home screen, or at the chat asked for
+    /// (an alert was tapped) with the home screen behind it.
     func chatOpened() {
-        start = requestedConversation.map(Route.conversation) ?? latestRoute
+        path = requestedConversation.map { [.conversation($0)] } ?? []
         requestedConversation = nil
-        path = []
-    }
-
-    /// Their latest chat (the last one either side wrote in), or a new one
-    /// if they have none yet; nil until their chats have loaded.
-    private var latestRoute: Route? {
-        if let latest = conversations.max(by: { $0.lastActivityAt < $1.lastActivityAt }) {
-            return .conversation(latest.id)
-        }
-        return synced ? .newChat : nil
     }
 
     /// Straight to a chat while the chat is open (an alert was tapped).
     func showConversation(_ id: String) {
-        path = start == .conversation(id) ? [] : [.conversation(id)]
+        path = [.conversation(id)]
     }
 
-    /// A chat picked from the list: the one on the first screen goes back to
+    /// A chat picked from a list: the one already open behind goes back to
     /// it, rather than opening it twice.
     func pick(_ id: String) {
-        if start == .conversation(id) { path = [] } else { path.append(.conversation(id)) }
+        if let index = path.firstIndex(of: .conversation(id)) {
+            path.removeSubrange((index + 1)...)
+        } else {
+            path.append(.conversation(id))
+        }
     }
 
     // MARK: Chats
@@ -383,6 +381,11 @@ final class ChatStore: ObservableObject {
         await act("rate", body)
     }
 
+    /// They tapped a review card's button (the team sees it was opened).
+    func reviewOpened(_ messageId: String) async {
+        await act("review-opened", ["messageId": messageId])
+    }
+
     func report(_ messageId: String, reason: String?) async {
         var body: [String: Any] = ["messageId": messageId]
         if let reason, !reason.isEmpty { body["reason"] = reason }
@@ -461,14 +464,14 @@ final class ChatStore: ObservableObject {
         defaults.removeObject(forKey: pushKey)
         identity = nil
         attributes = [:]
+        removedAttributes = []
         labels = nil
         visitor = nil
         conversations = []
         thread = nil
         pending = []
         synced = false
-        // A new person: nothing written yet (an open chat shows a new one).
-        start = .newChat
+        // A new person: back to the home screen.
         path = []
         openConversationId = nil
         updateUnread(0)

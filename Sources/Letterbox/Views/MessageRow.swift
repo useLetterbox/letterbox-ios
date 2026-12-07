@@ -40,7 +40,8 @@ struct MessageRow: View {
                             AvatarView(
                                 name: authorName,
                                 image: message.author?.image ?? (fromCompany ? config.logo : nil),
-                                picture: fromCompany && message.author?.image == nil ? config.theme.logo : nil
+                                picture: fromCompany && message.author?.image == nil ? config.theme.logo : nil,
+                                seed: fromCompany ? nil : message.author?.seed
                             )
                         } else {
                             Color.clear
@@ -108,7 +109,9 @@ struct MessageRow: View {
             ForEach(message.files) { file in
                 FileView(file: file, fromTeam: message.fromTeam, config: config, onOpen: onOpen)
             }
-            if !message.text.isEmpty {
+            if let review = message.review, let url = review.storeURL {
+                ReviewCard(message: message, review: review, url: url, config: config, store: store)
+            } else if !message.text.isEmpty {
                 BubbleText(
                     text: Format.linked(message.text),
                     fromTeam: message.fromTeam,
@@ -166,6 +169,98 @@ struct MessageRow: View {
         .padding(.leading, Self.textInset)
         .padding(.top, 2)
     }
+}
+
+/// The team asking them to review the app: the app's icon and name, the
+/// team's words and a button to the app's page in the store. Tapping it only
+/// opens the store page; whether to review is up to them.
+struct ReviewCard: View {
+    let message: ChatMessage
+    let review: ReviewRequest
+    let url: URL
+    let config: ChatConfig
+    let store: ChatStore
+    @Environment(\.openURL) private var openURL
+
+    private var onApple: Bool { review.platform == "ios" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                icon
+                    .frame(width: 46, height: 46)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 0.5))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(HostApp.name ?? config.company)
+                        .font(.chat(.subheadline).weight(.semibold))
+                        .lineLimit(1)
+                    Text(onApple ? "App Store" : "Google Play")
+                        .font(.chat(.caption))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if !message.text.isEmpty {
+                Text(Format.linked(message.text))
+                    .font(.chat(.body))
+                    .tint(config.brand)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Button {
+                Haptics.select()
+                Task { await store.reviewOpened(message.id) }
+                openURL(url)
+            } label: {
+                Label(store.s(onApple ? "rateOnAppStore" : "rateOnGooglePlay"), systemImage: "star.fill")
+                    .font(.chat(.subheadline).weight(.semibold))
+                    .foregroundStyle(config.onBrand)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(config.brand, in: Capsule())
+            }
+            .buttonStyle(PressableStyle())
+        }
+        .foregroundStyle(config.receivedText)
+        .padding(14)
+        .frame(maxWidth: 280, alignment: .leading)
+        .background(config.received, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(.leading, BubbleShape.tailRoom)
+        .contextMenu {
+            if !message.text.isEmpty {
+                Button {
+                    UIPasteboard.general.string = message.text
+                } label: {
+                    Label(store.s("copy"), systemImage: "doc.on.doc")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        if let image = HostApp.icon {
+            Image(uiImage: image).resizable().scaledToFill()
+        } else {
+            AvatarView(name: config.company, image: config.logo, picture: config.theme.logo, size: 46)
+        }
+    }
+}
+
+/// The app the chat is in: its name and icon, for the review card.
+@MainActor
+enum HostApp {
+    static let name: String? = {
+        let info = Bundle.main.infoDictionary
+        let name = (info?["CFBundleDisplayName"] as? String) ?? (info?["CFBundleName"] as? String)
+        return name?.isEmpty == false ? name : nil
+    }()
+
+    static let icon: UIImage? = {
+        guard let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any],
+              let primary = icons["CFBundlePrimaryIcon"] as? [String: Any],
+              let files = primary["CFBundleIconFiles"] as? [String],
+              let file = files.last else { return nil }
+        return UIImage(named: file)
+    }()
 }
 
 /// A photo or file in a message.
