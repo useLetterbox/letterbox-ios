@@ -1,0 +1,80 @@
+Letterbox SDK License
+
+Copyright (c) 2026 Letterbox. All rights reserved.
+
+This software (the "SDK") is licensed, not sold. It is not open source. By
+using it you accept this license. If you do not accept it, do not use the SDK.
+
+1. What you may do
+
+   If you have a Letterbox account (useletterbox.com) in good standing, we
+   give you a limited, non-exclusive, non-transferable, non-sublicensable,
+   revocable license to:
+
+   a. add the SDK to your own mobile apps, free or paid, and build them;
+   b. let the people who install your apps use the SDK inside them; and
+   c. distribute the SDK only as part of your built apps (for example
+      through the App Store or Google Play), not on its own.
+
+   The SDK may be used only to connect your apps to your Letterbox account.
+
+2. What you may not do
+
+   You may not, and may not help or allow anyone else to:
+
+   a. use the SDK, or any part of it, with any service other than Letterbox;
+   b. copy, publish, sell, rent, lend, sublicense or redistribute the SDK or
+      its source code on its own, or as part of a library, framework,
+      template, starter kit, plugin, code generator or other tool for
+      developers;
+   c. modify the SDK, or make works based on it, except as needed to build
+      and configure it in your apps;
+   d. use the SDK, its source code, design or documentation to build, train
+      or improve a product or service that competes with Letterbox;
+   e. get around the SDK's limits or security, or use it to reach Letterbox
+      in ways our Terms of Service do not allow; or
+   f. remove or change this license, or any copyright or other notice in
+      the SDK.
+
+3. Ownership
+
+   Letterbox owns the SDK and all rights in it. You get only the rights
+   written in section 1. We keep every right this license does not give.
+   Feedback you send us about the SDK we may use freely.
+
+4. Our Terms of Service
+
+   Your use of Letterbox through the SDK is also covered by the Letterbox
+   Terms of Service at https://www.useletterbox.com/terms. Where this license
+   and the Terms disagree about the SDK, this license wins.
+
+5. Ending
+
+   This license ends on its own if you break it, or when your Letterbox
+   account is closed. When it ends you must stop shipping new versions of
+   your apps that contain the SDK. Copies already installed on people's
+   devices may keep running, but the service behind them may stop. Sections
+   2, 3, 6, 7 and 8 continue after it ends.
+
+6. No warranty
+
+   THE SDK IS PROVIDED "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY
+   KIND, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTY OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, TITLE OR NON-INFRINGEMENT, TO THE
+   EXTENT THE LAW ALLOWS.
+
+7. Limit of liability
+
+   TO THE EXTENT THE LAW ALLOWS, LETTERBOX IS NOT LIABLE FOR ANY INDIRECT,
+   INCIDENTAL, SPECIAL OR CONSEQUENTIAL LOSS, OR FOR LOST PROFITS, REVENUE
+   OR DATA, ARISING FROM THE SDK OR THIS LICENSE. OUR TOTAL LIABILITY FOR
+   ANY CLAIM ABOUT THE SDK IS LIMITED AS SET OUT IN THE TERMS OF SERVICE.
+
+8. General
+
+   This license is governed by the laws of India. We may publish a new
+   version of this license with a new version of the SDK; the license that
+   comes with a version of the SDK applies to that version. If part of this
+   license cannot be enforced, the rest still applies.
+
+Questions or other licensing: hello@useletterbox.com

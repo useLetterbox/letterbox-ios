@@ -1,0 +1,41 @@
+# The demo app: `xcodegen` here makes LetterboxDemo.xcodeproj.
+name: LetterboxDemo
+options:
+  bundleIdPrefix: com.useletterbox
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  Letterbox:
+    path: ..
+targets:
+  LetterboxDemo:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: Letterbox
+    entitlements:
+      path: Sources/LetterboxDemo.entitlements
+      properties:
+        aps-environment: development
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Letterbox Demo
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSAppTransportSecurity:
+          # Only for trying the SDK against a Letterbox running on this Mac.
+          NSAllowsLocalNetworking: true
+        # Set with -LetterboxAppKey / -LetterboxBaseURL launch arguments, or here.
+        LetterboxAppKey: ""
+        LetterboxBaseURL: "https://www.useletterbox.com"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.useletterbox.demo
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
