@@ -2,7 +2,7 @@ import Letterbox
 import SwiftUI
 import UserNotifications
 
-// A tiny app with a Help button, set up the way the install guide says.
+// A tiny app with its own Help button, set up the way the install guide says.
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -53,12 +53,24 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List {
+                // The app's own Help button, in any look: here a row in its Settings.
                 Section {
                     Button {
                         Letterbox.show()
                     } label: {
-                        HStack {
-                            Label("Help", systemImage: "questionmark.bubble")
+                        HStack(spacing: 12) {
+                            Image(systemName: "bubble.left.and.text.bubble.right.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 30, height: 30)
+                                .background(Color(red: 0.83, green: 0.31, blue: 0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Chat with support")
+                                    .foregroundStyle(.primary)
+                                Text("Message the Acme team in the app")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                             Spacer()
                             if unread > 0 {
                                 Text("\(unread)")
@@ -68,9 +80,14 @@ struct ContentView: View {
                                     .padding(.vertical, 2)
                                     .background(.red, in: Capsule())
                             }
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.tertiary)
                         }
                     }
-                    Button("Help (SwiftUI sheet)") { showSheet = true }
+                    Button("Open in a SwiftUI sheet") { showSheet = true }
+                } header: {
+                    Text("Legal & support")
                 }
                 Section {
                     Toggle("Use the app's own look", isOn: $appTheme)

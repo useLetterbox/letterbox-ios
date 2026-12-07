@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The chat's first screen, built like an iOS screen rather than a web
-/// page: who they're talking to, one button to write, and their chats in a
-/// plain grouped list. The brand's color is kept for what they can press.
+/// All their chats, from the button on the chat's first screen, built like
+/// an iOS screen rather than a web page: who they're talking to, one button
+/// to start a new chat, and their chats in a plain grouped list. The brand's
+/// color is kept for what they can press.
 struct HomeView: View {
     @ObservedObject var store: ChatStore
     let config: ChatConfig
@@ -19,9 +20,17 @@ struct HomeView: View {
             if !store.conversations.isEmpty {
                 Section {
                     ForEach(store.conversations) { conversation in
-                        NavigationLink(value: Route.conversation(conversation.id)) {
-                            ConversationRow(conversation: conversation, config: config, store: store)
+                        Button {
+                            store.pick(conversation.id)
+                        } label: {
+                            HStack(spacing: 8) {
+                                ConversationRow(conversation: conversation, config: config, store: store)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
                         }
+                        .foregroundStyle(.primary)
                     }
                 } header: {
                     Text(store.s("yourConversations"))
@@ -97,6 +106,8 @@ struct HomeView: View {
 struct Identity: View {
     let config: ChatConfig
     var size: CGFloat = 76
+    /// Around the team's photos: the background they sit on.
+    var ring = Color(.systemGroupedBackground)
 
     var body: some View {
         Group {
@@ -113,7 +124,7 @@ struct Identity: View {
                     }
                 }
             } else if !config.team.isEmpty {
-                TeamAvatars(config: config, size: size * 0.72, ring: Color(.systemGroupedBackground))
+                TeamAvatars(config: config, size: size * 0.72, ring: ring)
             } else {
                 Text(String(config.company.first ?? "?").uppercased())
                     .font(.system(size: size * 0.42, weight: .semibold, design: .rounded))

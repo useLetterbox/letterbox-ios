@@ -6,6 +6,8 @@ import UserNotifications
 enum Route: Hashable {
     case newChat
     case conversation(String)
+    /// All their chats (the earlier ones too).
+    case chats
 }
 
 /// A message on its way, shown until the chat has it.
@@ -40,6 +42,9 @@ final class ChatStore: ObservableObject {
     @Published var visitor: VisitorInfo?
     @Published var conversations: [ConversationSummary] = []
     @Published var thread: ThreadPayload?
+    /// The chat's first screen: their latest chat, or a new one if they
+    /// have none yet (nil until their chats have loaded).
+    @Published var start: Route?
     @Published var path: [Route] = []
     @Published var pending: [PendingMessage] = []
     @Published var sendError: String?
@@ -53,6 +58,11 @@ final class ChatStore: ObservableObject {
     var colorScheme: ColorScheme? {
         config?.colorScheme ?? ChatConfig.scheme(theme.appearance)
     }
+
+    /// The chat to open with, from `Letterbox.show(conversationId:)` or a tapped alert.
+    var requestedConversation: String?
+    /// Their chats have loaded at least once.
+    private var synced = false
 
     var identity: [String: String]?
     var attributes: [String: Any] = [:]
@@ -183,6 +193,8 @@ final class ChatStore: ObservableObject {
             }
         }
         await refresh()
+        // Offline with nothing loaded yet: a new chat rather than a spinner.
+        if start == nil { start = latestRoute ?? .newChat }
     }
 
     func refresh() async {
@@ -200,6 +212,8 @@ final class ChatStore: ObservableObject {
     private func apply(_ result: SyncResult) {
         visitor = result.visitor
         conversations = result.conversations
+        synced = true
+        if start == nil { start = latestRoute }
         if let next = result.thread, next.conversation.id == openConversationId {
             if next != thread { thread = next }
         } else if openConversationId == nil {
@@ -243,6 +257,36 @@ final class ChatStore: ObservableObject {
             lastBeat = Date()
             let _: Empty? = try? await call("beat")
         }
+    }
+
+    // MARK: Screens
+
+    /// The chat is opening: at the chat asked for, else straight into their
+    /// latest one, with everything said before.
+    func chatOpened() {
+        start = requestedConversation.map(Route.conversation) ?? latestRoute
+        requestedConversation = nil
+        path = []
+    }
+
+    /// Their latest chat (the last one either side wrote in), or a new one
+    /// if they have none yet; nil until their chats have loaded.
+    private var latestRoute: Route? {
+        if let latest = conversations.max(by: { $0.lastActivityAt < $1.lastActivityAt }) {
+            return .conversation(latest.id)
+        }
+        return synced ? .newChat : nil
+    }
+
+    /// Straight to a chat while the chat is open (an alert was tapped).
+    func showConversation(_ id: String) {
+        path = start == .conversation(id) ? [] : [.conversation(id)]
+    }
+
+    /// A chat picked from the list: the one on the first screen goes back to
+    /// it, rather than opening it twice.
+    func pick(_ id: String) {
+        if start == .conversation(id) { path = [] } else { path.append(.conversation(id)) }
     }
 
     // MARK: Chats
@@ -422,6 +466,9 @@ final class ChatStore: ObservableObject {
         conversations = []
         thread = nil
         pending = []
+        synced = false
+        // A new person: nothing written yet (an open chat shows a new one).
+        start = .newChat
         path = []
         openConversationId = nil
         updateUnread(0)

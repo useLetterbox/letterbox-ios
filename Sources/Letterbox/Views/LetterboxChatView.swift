@@ -27,12 +27,14 @@ struct ChatRoot: View {
     @ObservedObject var store: ChatStore
     let onClose: (() -> Void)?
     @Environment(\.scenePhase) private var scenePhase
+    @State private var opened = false
 
     var body: some View {
         NavigationStack(path: $store.path) {
             Group {
-                if let config = store.config {
-                    HomeView(store: store, config: config, onClose: onClose)
+                // Straight into their chat: no screen to tap through first.
+                if let config = store.config, let start = store.start {
+                    ThreadView(store: store, config: config, route: start, root: true, onClose: onClose)
                 } else if let error = store.loadError {
                     LoadErrorView(store: store, message: error, onClose: onClose)
                 } else {
@@ -43,15 +45,27 @@ struct ChatRoot: View {
             }
             .navigationDestination(for: Route.self) { route in
                 if let config = store.config {
-                    ThreadView(store: store, config: config, route: route)
+                    if route == .chats {
+                        HomeView(store: store, config: config, onClose: nil)
+                    } else {
+                        ThreadView(store: store, config: config, route: route)
+                    }
                 }
             }
         }
-        .tint(store.config?.brand ?? .accentColor)
+        // The app's own accent counts before Settings has loaded (and offline).
+        .tint(store.config?.brand ?? store.theme.accentColor.map(Color.init) ?? .accentColor)
         .font(.chat(.body))
         .preferredColorScheme(store.colorScheme)
         .task { await store.load() }
-        .onAppear { store.appeared() }
+        .onAppear {
+            // Once each time the chat opens (not when a sheet over it closes).
+            if !opened {
+                opened = true
+                store.chatOpened()
+            }
+            store.appeared()
+        }
         .onDisappear { store.disappeared() }
         .onChange(of: scenePhase) { phase in
             if phase == .active { store.appeared() } else if phase == .background { store.disappeared() }

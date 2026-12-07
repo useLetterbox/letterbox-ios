@@ -101,17 +101,24 @@ public enum Letterbox {
 
     // MARK: The chat
 
-    /// Opens the chat over your app, at a chat if you pass one.
+    /// Opens the chat over your app, from your own Help button (any look you
+    /// like). It opens straight into their latest chat, with everything said
+    /// before, or a new one if they haven't written yet; at a chat if you
+    /// pass one.
     public static func show(conversationId: String? = nil) {
         guard let store else {
             assertionFailure("Call Letterbox.configure(appKey:) before Letterbox.show()")
             return
         }
-        store.path = conversationId.map { [.conversation($0)] } ?? []
-        if presented != nil { return }
+        if presented != nil {
+            if let conversationId { store.showConversation(conversationId) } else { store.path = [] }
+            return
+        }
         guard let top = topViewController() else { return }
+        store.requestedConversation = conversationId
         let controller = UIHostingController(rootView: LetterboxChatView(onClose: { Letterbox.dismiss() }))
         controller.modalPresentationStyle = .pageSheet
+        controller.sheetPresentationController?.prefersGrabberVisible = true
         switch store.colorScheme {
         case .light: controller.overrideUserInterfaceStyle = .light
         case .dark: controller.overrideUserInterfaceStyle = .dark
