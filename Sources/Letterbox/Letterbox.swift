@@ -26,7 +26,7 @@ public enum Letterbox {
         /// "sandbox" or "production". Default: read from the build.
         public var apnsEnvironment: String?
         /// Your app's colors, font and logo for the chat. What you leave out
-        /// follows Settings > Live chat > Mobile app.
+        /// follows Settings > In-app chat.
         public var theme: LetterboxTheme
 
         public init(

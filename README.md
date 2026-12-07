@@ -28,7 +28,7 @@ Letterbox.show()
 
 Use any button you like, anywhere in your app: a row in Settings, a toolbar icon, a menu item, with your own text and look. Letterbox draws no button of its own. `show()` opens straight into the person's latest chat with its full history, or a new chat with your greeting if they haven't written before. Their earlier chats are a tap away at the top of the chat.
 
-Your app key is in Settings > Live chat > Mobile app. To put the chat in your own screen instead of a sheet, use `LetterboxChatView` in SwiftUI.
+Your app key is in Settings > In-app chat. To put the chat in your own screen instead of a sheet, use `LetterboxChatView` in SwiftUI.
 
 ## Your signed-in users
 
@@ -56,11 +56,11 @@ Letterbox.configure(appKey: "YOUR_APP_KEY", options: .init(theme: LetterboxTheme
 )))
 ```
 
-Anything you leave out follows Settings > Live chat > Mobile app. Change it any time with `Letterbox.theme = …`.
+Anything you leave out follows Settings > In-app chat. Change it any time with `Letterbox.theme = …`.
 
 ## Notifications
 
-Upload your Apple push key in Settings > Live chat > Mobile app, turn on Push Notifications in Xcode, then:
+Upload your Apple push key in Settings > In-app chat, turn on Push Notifications in Xcode, then:
 
 ```swift
 func application(_ app: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
