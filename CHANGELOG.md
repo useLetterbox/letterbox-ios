@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+- On your free trial, "Powered by Letterbox" shows the small Letterbox icon, and the chat screen shows it under the message field too. It disappears once you're on a paid plan.
+
 ## 1.2.1
 
 - The home screen's "Send us a message" card shows just "We're away right now" when your team is away, without the away message under it.

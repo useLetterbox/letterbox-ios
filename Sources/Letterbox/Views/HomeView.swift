@@ -143,10 +143,7 @@ struct HomeView: View {
     @ViewBuilder
     private var poweredBy: some View {
         if config.branded {
-            Text("Powered by Letterbox")
-                .font(.chat(.caption2))
-                .foregroundStyle(.tertiary)
-                .frame(maxWidth: .infinity)
+            PoweredBy()
         }
     }
 }

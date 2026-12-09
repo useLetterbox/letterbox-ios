@@ -262,10 +262,14 @@ struct ThreadView: View {
                         .padding(.horizontal, 6)
                 }
                 composer
+                if config.branded {
+                    PoweredBy()
+                        .padding(.top, -4)
+                }
             }
             .padding(.horizontal, 12)
             .padding(.top, 8)
-            .padding(.bottom, 8)
+            .padding(.bottom, config.branded ? 2 : 8)
             .animation(.spring(response: 0.35, dampingFraction: 0.85), value: thread?.conversation.botActive)
         }
     }
