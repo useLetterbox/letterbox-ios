@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 
 /// The SDK's version, sent with each session so support knows what's in the app.
-public let letterboxSDKVersion = "1.2.0"
+public let letterboxSDKVersion = "1.2.1"
 
 enum Device {
     /// "ios/1.0.0"; the React Native module says "expo/…".

@@ -26,7 +26,7 @@ Letterbox.configure(appKey: "YOUR_APP_KEY")
 Letterbox.show()
 ```
 
-Use any button you like, anywhere in your app: a row in Settings, a toolbar icon, a menu item, with your own text and look. Letterbox draws no button of its own. `show()` opens straight into the person's latest chat with its full history, or a new chat with your greeting if they haven't written before. Their earlier chats are a tap away at the top of the chat.
+Use any button you like, anywhere in your app: a row in Settings, a toolbar icon, a menu item, with your own text and look. Letterbox draws no button of its own. `show()` opens a home screen with your name and logo, a **Send us a message** card, and the person's recent chats. Pass a conversation id to open that chat instead.
 
 Your app key is in Settings > In-app chat. To put the chat in your own screen instead of a sheet, use `LetterboxChatView` in SwiftUI.
 

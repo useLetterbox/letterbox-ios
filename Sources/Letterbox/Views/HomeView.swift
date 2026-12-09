@@ -179,13 +179,6 @@ struct NewChatCard: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                     }
-                    if !teamIn, !config.awayMessage.isEmpty {
-                        Text(config.awayMessage)
-                            .font(.chat(.footnote))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(3)
-                            .multilineTextAlignment(.leading)
-                    }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "paperplane.fill")

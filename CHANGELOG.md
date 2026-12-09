@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- The home screen's "Send us a message" card shows just "We're away right now" when your team is away, without the away message under it.
+
 ## 1.2.0
 
 - `show()` opens a home screen: your brand, a "Send us a message" card, the person's recent chats and a "See all" list. "Send us a message" goes straight into a simple chat with your company name at the top.
